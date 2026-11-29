@@ -1,4 +1,4 @@
-import { OPENAI_KEY_CHANGED, openaiHeaders } from '../lib/openaiKey';
+import { OPENAI_KEY_CHANGED, OpenAIKeyRejectedError, OpenAIKeyRequiredError, openaiHeaders } from '../lib/openaiKey';
 import { supabase } from '../lib/supabase';
 import type {
   TimelineCalendarEvent,
@@ -547,7 +547,11 @@ const invokeAI = async (name: string, options: { body: Record<string, unknown> }
     // show the function's own message (for example "OpenAI rejected your API key") instead of a generic status error
     const response = (result.error as { context?: Response }).context;
     const body = await response?.clone?.().json?.().catch(() => null);
-    if (body && typeof body.error === 'string') throw new Error(body.error);
+    if (body && typeof body.error === 'string') {
+      if (body.code === 'OPENAI_KEY_REQUIRED') throw new OpenAIKeyRequiredError(body.error);
+      if (/rejected your API key/i.test(body.error)) throw new OpenAIKeyRejectedError(body.error);
+      throw new Error(body.error);
+    }
   }
   return result;
 };

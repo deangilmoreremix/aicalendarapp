@@ -51,7 +51,7 @@ Deno.serve(async (req) => {
     const sanitizedPrompt = prompt.replace(/[<>"'&]/g, '')
 
     if (stream) {
-      return handleStreamingResponse(prompt, context, auth)
+      return await handleStreamingResponse(prompt, context, auth)
     }
 
     const suggestions = await generateTaskSuggestions(sanitizedPrompt, context, auth)

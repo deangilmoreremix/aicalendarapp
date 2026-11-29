@@ -69,7 +69,10 @@ describe('fallbacks without a caller key', () => {
     ['meetings_plan', { topic: 'Demo', duration: 45 }],
     ['research_web', { query: 'acme' }],
     ['generate_ai_insights', { contacts: [{ interest_level: 'hot' }] }],
-    ['generate_task_suggestions', { prompt: 'Urgent: email the client about renewal' }]
+    ['generate_task_suggestions', { prompt: 'Urgent: email the client about renewal' }],
+    ['generate_meeting_agenda', { title: 'QBR' }],
+    ['optimize_meeting_time', { attendee_ids: ['a'], duration: 30 }],
+    ['predict_deal_success', { contact_id: 'c1', deal_value: 120000 }]
   ])('%s answers 503 OPENAI_KEY_REQUIRED instead of placeholder output', async (name, payload) => {
     handler = await load(name);
     const res = await handler(post(payload));
@@ -84,27 +87,6 @@ describe('fallbacks without a caller key', () => {
     expect(res.status).toBe(503);
     handler = await load('contacts_score');
     expect((await handler(post({ contact: { name: 'Ada' } }))).status).toBe(503);
-  });
-
-  it('generate_meeting_agenda returns a usable default', async () => {
-    handler = await load('generate_meeting_agenda');
-    const agenda = await (await handler(post({ title: 'QBR' }))).json();
-    expect(Array.isArray(agenda)).toBe(true);
-    expect(agenda.length).toBeGreaterThanOrEqual(5);
-  });
-
-  it('optimize_meeting_time returns 3 future ISO dates', async () => {
-    handler = await load('optimize_meeting_time');
-    const times: string[] = await (await handler(post({ attendee_ids: ['a'], duration: 30 }))).json();
-    expect(times).toHaveLength(3);
-    times.forEach((t) => expect(Date.parse(t)).toBeGreaterThan(Date.now()));
-  });
-
-  it('predict_deal_success returns a bounded number', async () => {
-    handler = await load('predict_deal_success');
-    const n = await (await handler(post({ contact_id: 'c1', deal_value: 120000 }))).json();
-    expect(n).toBeGreaterThanOrEqual(10);
-    expect(n).toBeLessThanOrEqual(95);
   });
 
   it('ai_stream and contacts_image answer 503 without a key', async () => {

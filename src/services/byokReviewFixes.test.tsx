@@ -9,7 +9,7 @@ vi.mock('../lib/supabase', () => ({ supabase: { functions: { invoke } } }));
 import { aiApi } from './api';
 import { AIProvider, useAI } from '../contexts/AIContext';
 import { OpenAIKeySettings } from '../components/OpenAIKeySettings';
-import { clearOpenAIAuth, getOpenAIAuth, saveOpenAIAuth, OpenAIKeyRequiredError } from '../lib/openaiKey';
+import { clearOpenAIAuth, getOpenAIAuth, saveOpenAIAuth, OpenAIKeyRequiredError, OpenAIKeyRejectedError } from '../lib/openaiKey';
 
 beforeEach(() => {
   localStorage.clear();
@@ -66,5 +66,30 @@ describe('key settings card', () => {
     expect(screen.getByText(/still saved/)).toBeInTheDocument();
     expect(screen.queryByText(/Key removed/)).toBeNull();
     expect(getOpenAIAuth()).not.toBeNull();
+  });
+});
+
+describe('a rejected key reaches the user too', () => {
+  it('is classified by the API layer and rethrown by the AI context (no mock results)', async () => {
+    saveOpenAIAuth({ apiKey: 'sk-abcdefgh1234' });
+    const rejected = () => ({
+      data: null,
+      error: { message: 'non-2xx', context: new Response(JSON.stringify({ error: 'OpenAI rejected your API key. Check the key in Settings.' }), { status: 500 }) }
+    });
+    invoke.mockImplementation(async () => rejected());
+    await expect(aiApi.composeEmail({}, 'x')).rejects.toBeInstanceOf(OpenAIKeyRejectedError);
+    const wrapper = ({ children }: { children: React.ReactNode }) => <AIProvider>{children}</AIProvider>;
+    const { result } = renderHook(() => useAI(), { wrapper });
+    await expect(result.current.generateTaskSuggestions('plan a call')).rejects.toBeInstanceOf(OpenAIKeyRejectedError);
+    await expect(result.current.predictDealSuccess('c1', 5000)).rejects.toBeInstanceOf(OpenAIKeyRejectedError);
+  });
+
+  it('maps the server missing-key code to the required-key error', async () => {
+    saveOpenAIAuth({ apiKey: 'sk-abcdefgh1234' });
+    invoke.mockResolvedValue({
+      data: null,
+      error: { message: 'non-2xx', context: new Response(JSON.stringify({ error: 'OpenAI key required: add your own key in Settings', code: 'OPENAI_KEY_REQUIRED' }), { status: 503 }) }
+    });
+    await expect(aiApi.composeEmail({}, 'x')).rejects.toBeInstanceOf(OpenAIKeyRequiredError);
   });
 });

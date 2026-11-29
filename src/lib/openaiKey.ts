@@ -11,11 +11,25 @@ export interface OpenAIAuth {
   imageModel?: string;
 }
 
-export class OpenAIKeyRequiredError extends Error {
-  readonly code = 'OPENAI_KEY_REQUIRED';
-  constructor() {
-    super('Add your OpenAI key in Settings to use AI features.');
+/** Any problem with the user's own key: missing, or rejected by OpenAI. Callers show it instead of placeholder results. */
+export class OpenAIKeyError extends Error {
+  constructor(message: string, readonly code: string) {
+    super(message);
+    this.name = 'OpenAIKeyError';
+  }
+}
+
+export class OpenAIKeyRequiredError extends OpenAIKeyError {
+  constructor(message = 'Add your OpenAI key in Settings to use AI features.') {
+    super(message, 'OPENAI_KEY_REQUIRED');
     this.name = 'OpenAIKeyRequiredError';
+  }
+}
+
+export class OpenAIKeyRejectedError extends OpenAIKeyError {
+  constructor(message = 'OpenAI rejected your API key. Check the key in Settings.') {
+    super(message, 'OPENAI_KEY_REJECTED');
+    this.name = 'OpenAIKeyRejectedError';
   }
 }
 
