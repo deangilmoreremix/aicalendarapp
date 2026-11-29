@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useCallback } from 'react';
 import { Contact, Deal, Task } from '../types';
 import { aiApi, activityApi } from '../services/api';
+import { OpenAIKeyRequiredError } from '../lib/openaiKey';
 
 export type { AIInsight } from '../types';
 import type { AIInsight } from '../types';
@@ -115,6 +116,7 @@ export const AIProvider: React.FC<{ children: React.ReactNode }> = ({ children }
         const result = await aiApi.scoreContact(contact);
         return result.score;
       } catch (error) {
+        if (error instanceof OpenAIKeyRequiredError) throw error;
         console.error('AI scoring failed, using heuristic fallback:', error);
       }
 
@@ -170,6 +172,7 @@ export const AIProvider: React.FC<{ children: React.ReactNode }> = ({ children }
       try {
         return await aiApi.enrichContact(contactData);
       } catch (error) {
+        if (error instanceof OpenAIKeyRequiredError) throw error;
         console.error('AI enrichment failed, using heuristic fallback:', error);
       }
 
@@ -206,6 +209,7 @@ export const AIProvider: React.FC<{ children: React.ReactNode }> = ({ children }
       setInsights(prev => [...newInsights, ...prev]);
       return newInsights;
     } catch (error) {
+      if (error instanceof OpenAIKeyRequiredError) throw error;
       console.error('Failed to generate AI insights:', error);
       // Fallback to mock data if API fails
       const mockInsights: AIInsight[] = [
@@ -248,6 +252,7 @@ export const AIProvider: React.FC<{ children: React.ReactNode }> = ({ children }
       const result = await aiApi.scoreContact(contact ?? { id: contactId });
       if (result.nextBestAction) return result.nextBestAction;
     } catch (error) {
+      if (error instanceof OpenAIKeyRequiredError) throw error;
       console.error('Next best action failed:', error);
     }
     return 'Schedule a follow-up call';
@@ -276,6 +281,7 @@ export const AIProvider: React.FC<{ children: React.ReactNode }> = ({ children }
       const dateStrings = await aiApi.optimizeMeetingTime(attendeeIds, duration);
       return dateStrings.map(dateStr => new Date(dateStr));
     } catch (error) {
+      if (error instanceof OpenAIKeyRequiredError) throw error;
       console.error('Failed to optimize meeting time:', error);
       // Fallback to mock data
       const now = new Date();
@@ -294,6 +300,7 @@ export const AIProvider: React.FC<{ children: React.ReactNode }> = ({ children }
     try {
       return await aiApi.generateMeetingAgenda(title, attendees);
     } catch (error) {
+      if (error instanceof OpenAIKeyRequiredError) throw error;
       console.error('Failed to generate meeting agenda:', error);
       // Fallback to mock data
       return [
@@ -318,6 +325,7 @@ export const AIProvider: React.FC<{ children: React.ReactNode }> = ({ children }
     try {
       return await aiApi.predictDealSuccess(contactId, dealValue);
     } catch (error) {
+      if (error instanceof OpenAIKeyRequiredError) throw error;
       console.error('Failed to predict deal success:', error);
       // Fallback calculation
       let probability = 50;
@@ -370,6 +378,7 @@ export const AIProvider: React.FC<{ children: React.ReactNode }> = ({ children }
       const suggestions = await aiApi.generateTaskSuggestions(prompt, context);
       return suggestions;
     } catch (error) {
+      if (error instanceof OpenAIKeyRequiredError) throw error;
       console.error('Failed to generate task suggestions:', error);
       // Fallback: generate mock suggestions based on prompt
       return generateMockTaskSuggestions(prompt);
@@ -384,6 +393,7 @@ export const AIProvider: React.FC<{ children: React.ReactNode }> = ({ children }
       const suggestion = await aiApi.streamTaskSuggestions(prompt, onChunk);
       return suggestion;
     } catch (error) {
+      if (error instanceof OpenAIKeyRequiredError) throw error;
       console.error('Failed to stream task suggestions:', error);
       // Fallback: return mock suggestion
       return generateMockTaskSuggestions(prompt)[0];

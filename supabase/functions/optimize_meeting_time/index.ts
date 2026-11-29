@@ -1,6 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { corsHeaders, json } from "../_shared/cors.ts";
-import { callResponsesJson, hasOpenAIKey, readOpenAIAuth } from "../_shared/openai.ts";
+import { callResponsesJson, hasOpenAIKey, readOpenAIAuth, isKeyRejected } from "../_shared/openai.ts";
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
@@ -30,6 +30,7 @@ Deno.serve(async (req) => {
         const times = (out.times ?? []).filter((t) => !Number.isNaN(Date.parse(t)));
         if (times.length) return json(times.slice(0, 5));
       } catch (error) {
+        if (isKeyRejected(error)) throw error;
         console.error("OpenAI error:", error);
       }
     }

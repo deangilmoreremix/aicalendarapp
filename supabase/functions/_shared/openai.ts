@@ -68,6 +68,12 @@ export class OpenAIError extends Error {
   }
 }
 
+/** True when OpenAI rejected the caller's own key (401): report it instead of returning a fallback. */
+export const isKeyRejected = (error: unknown): boolean => error instanceof OpenAIError && error.status === 401;
+
+/** The 503 body used when a request carries no OpenAI key. */
+export const keyRequiredBody = () => ({ error: KEY_REQUIRED_MESSAGE, code: KEY_REQUIRED_CODE });
+
 export function hasOpenAIKey(auth?: OpenAIAuth): boolean {
   return Boolean(auth?.apiKey);
 }

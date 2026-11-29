@@ -1,7 +1,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 
 import { corsHeaders } from "../_shared/cors.ts";
-import { callResponsesJson, hasOpenAIKey, readOpenAIAuth, type OpenAIAuth } from "../_shared/openai.ts";
+import { callResponsesJson, hasOpenAIKey, readOpenAIAuth, type OpenAIAuth, isKeyRejected, keyRequiredBody } from "../_shared/openai.ts";
 
 interface TaskSuggestion {
   id: string
@@ -30,6 +30,9 @@ Deno.serve(async (req) => {
     const body = await req.json()
     const { prompt, context, stream } = body
     const auth = readOpenAIAuth(req)
+    if (!hasOpenAIKey(auth)) {
+      return new Response(JSON.stringify(keyRequiredBody()), { status: 503, headers: { ...corsHeaders, 'Content-Type': 'application/json' } })
+    }
 
     // Input validation
     if (!prompt || typeof prompt !== 'string') {
@@ -111,6 +114,7 @@ async function generateTaskSuggestions(prompt: string, context?: any, auth?: Ope
     }
     return [generateFallbackSuggestion(prompt)]
   } catch (error) {
+    if (isKeyRejected(error)) throw error
     console.error('OpenAI API error:', error)
   }
 

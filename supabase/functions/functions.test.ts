@@ -63,18 +63,19 @@ describe.each(ALL)('%s', (name) => {
 });
 
 describe('fallbacks without a caller key', () => {
-  it('email_compose returns a plain-text draft', async () => {
-    handler = await load('email_compose');
-    const body = await (await handler(post({ recipient: { firstName: 'Ada' }, context: 'Follow up' }))).json();
-    expect(body.text).toMatch(/^Hi Ada/);
+  it.each([
+    ['email_compose', { recipient: { firstName: 'Ada' }, context: 'Follow up' }],
+    ['contacts_enrich', { contact: { firstName: 'Ada', lastName: 'L', company: 'X' } }],
+    ['meetings_plan', { topic: 'Demo', duration: 45 }],
+    ['research_web', { query: 'acme' }],
+    ['generate_ai_insights', { contacts: [{ interest_level: 'hot' }] }],
+    ['generate_task_suggestions', { prompt: 'Urgent: email the client about renewal' }]
+  ])('%s answers 503 OPENAI_KEY_REQUIRED instead of placeholder output', async (name, payload) => {
+    handler = await load(name);
+    const res = await handler(post(payload));
+    expect(res.status).toBe(503);
+    expect((await res.json()).code).toBe('OPENAI_KEY_REQUIRED');
     expect(fetchMock).not.toHaveBeenCalled();
-  });
-
-  it('contacts_enrich (text) says no key is configured and never invents profile URLs', async () => {
-    handler = await load('contacts_enrich');
-    const body = await (await handler(post({ contact: { firstName: 'Ada', lastName: 'L', company: 'X' } }))).json();
-    expect(body.text).toContain('No enrichment API key');
-    expect(body.text).not.toMatch(/linkedin\.com/);
   });
 
   it('contacts_enrich (structured) and contacts_score refuse with 503 instead of faking data', async () => {
@@ -85,11 +86,7 @@ describe('fallbacks without a caller key', () => {
     expect((await handler(post({ contact: { name: 'Ada' } }))).status).toBe(503);
   });
 
-  it('meetings_plan, research_web and generate_meeting_agenda return a usable default', async () => {
-    handler = await load('meetings_plan');
-    expect((await (await handler(post({ topic: 'Demo', duration: 45 }))).json()).text).toContain('Demo');
-    handler = await load('research_web');
-    expect((await (await handler(post({ query: 'acme' }))).json()).text).toContain('acme');
+  it('generate_meeting_agenda returns a usable default', async () => {
     handler = await load('generate_meeting_agenda');
     const agenda = await (await handler(post({ title: 'QBR' }))).json();
     expect(Array.isArray(agenda)).toBe(true);
@@ -108,19 +105,6 @@ describe('fallbacks without a caller key', () => {
     const n = await (await handler(post({ contact_id: 'c1', deal_value: 120000 }))).json();
     expect(n).toBeGreaterThanOrEqual(10);
     expect(n).toBeLessThanOrEqual(95);
-  });
-
-  it('generate_ai_insights returns the fallback insight list', async () => {
-    handler = await load('generate_ai_insights');
-    const insights = await (await handler(post({ contacts: [{ interest_level: 'hot' }, { ai_score: 90 }] }))).json();
-    expect(insights[0].description).toContain('2 contacts');
-  });
-
-  it('generate_task_suggestions falls back to rules and marks urgent prompts', async () => {
-    handler = await load('generate_task_suggestions');
-    const out = await (await handler(post({ prompt: 'Urgent: email the client about renewal' }))).json();
-    expect(out[0].priority).toBe('urgent');
-    expect(out[0].category).toBe('email');
   });
 
   it('ai_stream and contacts_image answer 503 without a key', async () => {
@@ -188,9 +172,26 @@ describe('OpenAI Responses requests (with a key)', () => {
     fetchMock.mockResolvedValueOnce(openaiText('Dear Ada, ...'));
     handler = await load('email_compose');
     expect((await (await handler(post({ recipient: { firstName: 'Ada' }, context: 'x' }))).json()).text).toBe('Dear Ada, ...');
-    fetchMock.mockResolvedValueOnce({ ok: false, status: 401, json: async () => ({ error: { message: 'bad key' } }) });
+    fetchMock.mockResolvedValueOnce({ ok: false, status: 500, json: async () => ({ error: { message: 'server hiccup' } }) });
     const res = await (await handler(post({ recipient: { firstName: 'Ada' }, context: 'x' }))).json();
     expect(res.text).toMatch(/^Hi Ada/);
+  });
+
+  it.each([
+    ['email_compose', { recipient: { firstName: 'Ada' }, context: 'x' }],
+    ['contacts_enrich', { contact: { name: 'Ada' } }],
+    ['meetings_plan', { topic: 'Demo' }],
+    ['research_web', { query: 'acme' }],
+    ['generate_meeting_agenda', { title: 'QBR' }],
+    ['optimize_meeting_time', { attendee_ids: ['a'], duration: 30 }],
+    ['predict_deal_success', { contact_id: 'c1', deal_value: 1000 }],
+    ['generate_ai_insights', { contacts: [{ interest_level: 'hot' }] }]
+  ])('%s reports a rejected key instead of returning a fallback', async (name, payload) => {
+    fetchMock.mockResolvedValue({ ok: false, status: 401, json: async () => ({ error: { message: 'bad key' } }) });
+    handler = await load(name);
+    const res = await handler(post(payload));
+    expect(res.status).toBeGreaterThanOrEqual(400);
+    expect((await res.json()).error).toContain('rejected your API key');
   });
 
   it('research_web enables web_search and returns citations', async () => {

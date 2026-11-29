@@ -22,7 +22,7 @@ export const OpenAIKeySettings: React.FC = () => {
   }, []);
 
   const save = () => {
-    const apiKey = key.trim() || stored?.apiKey || '';
+    const apiKey = key.trim() || getOpenAIAuth()?.apiKey || '';
     if (!isPlausibleKey(apiKey)) {
       setMessage({ ok: false, text: 'That does not look like an OpenAI key. It starts with "sk-".' });
       return;
@@ -36,7 +36,10 @@ export const OpenAIKeySettings: React.FC = () => {
   };
 
   const remove = () => {
-    clearOpenAIAuth();
+    if (!clearOpenAIAuth()) {
+      setMessage({ ok: false, text: 'Your browser did not let us remove the key. It is still saved.' });
+      return;
+    }
     setKey('');
     setModel('');
     setImageModel('');

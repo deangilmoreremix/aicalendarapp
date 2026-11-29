@@ -1,4 +1,4 @@
-import { openaiHeaders } from '../lib/openaiKey';
+import { OPENAI_KEY_CHANGED, openaiHeaders } from '../lib/openaiKey';
 import { supabase } from '../lib/supabase';
 import type {
   TimelineCalendarEvent,
@@ -534,6 +534,8 @@ const contactScoreKey = (c: Partial<Contact>) =>
   JSON.stringify([c.id, c.firstName, c.lastName, c.name, c.email, c.title, c.company, c.industry, c.interestLevel, c.status, c.sources, c.tags, c.socialProfiles, c.notes]);
 /** Test helper: forget cached scores. */
 export const clearContactScoreCache = () => contactScoreCache.clear();
+// Changing or removing the key (or model) drops cached scores made under the old settings.
+if (typeof window !== 'undefined') window.addEventListener(OPENAI_KEY_CHANGED, () => contactScoreCache.clear());
 
 /**
  * Calls an OpenAI-backed edge function with the user's own key (bring-your-own-key). Without a saved key it fails
@@ -598,6 +600,12 @@ export const aiApi = {
    * and sub-scores for the same contact, and each used to cost a separate OpenAI call (one per contact card, on every open).
    */
   scoreContact(contact: Partial<Contact>): Promise<ContactScoreResult> {
+    // A cached score must not outlive the key it was made with, and a missing key must reach the "add your key" error.
+    try {
+      openaiHeaders();
+    } catch (error) {
+      return Promise.reject(error);
+    }
     const key = contactScoreKey(contact);
     const cached = contactScoreCache.get(key);
     if (cached && Date.now() - cached.at < CONTACT_SCORE_TTL_MS) return cached.promise;

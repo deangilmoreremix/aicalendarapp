@@ -55,13 +55,15 @@ export const saveOpenAIAuth = (auth: OpenAIAuth): boolean => {
   }
 };
 
-export const clearOpenAIAuth = (): void => {
+/** Removes the saved key. Returns false when the browser refused, so the caller can say the key is still saved. */
+export const clearOpenAIAuth = (): boolean => {
   try {
     localStorage.removeItem(STORAGE_KEY);
   } catch {
-    /* storage unavailable: nothing to clear */
+    return false;
   }
   window.dispatchEvent(new Event(OPENAI_KEY_CHANGED));
+  return true;
 };
 
 /** Headers for an AI request. Throws OpenAIKeyRequiredError when the user has not added a key. */

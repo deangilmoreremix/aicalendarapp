@@ -1,12 +1,13 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { corsHeaders, json } from "../_shared/cors.ts";
-import { callResponses, hasOpenAIKey, readOpenAIAuth } from "../_shared/openai.ts";
+import { callResponses, hasOpenAIKey, readOpenAIAuth, isKeyRejected, keyRequiredBody } from "../_shared/openai.ts";
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
   }
   const auth = readOpenAIAuth(req);
+  if (!hasOpenAIKey(auth)) return json(keyRequiredBody(), 503);
 
   try {
     const body = await req.json();
@@ -23,6 +24,7 @@ Deno.serve(async (req) => {
         });
         return json({ text });
       } catch (error) {
+        if (isKeyRejected(error)) throw error;
         console.error("OpenAI error:", error);
       }
     }
