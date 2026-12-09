@@ -6,6 +6,7 @@ import { ThemeProvider } from './contexts/ThemeContext';
 import { AIProvider } from './contexts/AIContext';
 import { ErrorProvider } from './contexts/ErrorContext';
 import ErrorBoundary from './components/ui/ErrorBoundary';
+import { EmbeddedAppWrapper } from './components/EmbeddedAppWrapper';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -13,7 +14,9 @@ createRoot(document.getElementById('root')!).render(
       <ErrorProvider>
         <ThemeProvider>
           <AIProvider>
-            <App />
+            <EmbeddedAppWrapper>
+              <App />
+            </EmbeddedAppWrapper>
           </AIProvider>
         </ThemeProvider>
       </ErrorProvider>
